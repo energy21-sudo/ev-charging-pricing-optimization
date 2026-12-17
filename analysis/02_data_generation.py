@@ -102,6 +102,72 @@ stations["popularity_factor"] = rng.uniform(
 
 print(stations.head())
 
+# %% 2B. Station-specific cost structure
+
+cost_parameters = {
+    "Motorway": {
+        "annual_rent": 25000,
+        "annual_maintenance": 20000,
+        "annual_other_fixed_costs": 20000,
+        "grid_cost": 0.08,
+        "other_variable_cost": 0.035,
+        "equipment_capex": 350000,
+        "grid_connection_capex": 200000,
+        "civil_works_capex": 150000
+    },
+    "Urban": {
+        "annual_rent": 60000,
+        "annual_maintenance": 15000,
+        "annual_other_fixed_costs": 25000,
+        "grid_cost": 0.06,
+        "other_variable_cost": 0.025,
+        "equipment_capex": 350000,
+        "grid_connection_capex": 100000,
+        "civil_works_capex": 100000
+    },
+    "Retail": {
+        "annual_rent": 20000,
+        "annual_maintenance": 15000,
+        "annual_other_fixed_costs": 15000,
+        "grid_cost": 0.05,
+        "other_variable_cost": 0.025,
+        "equipment_capex": 350000,
+        "grid_connection_capex": 75000,
+        "civil_works_capex": 75000
+    }
+}
+
+for parameter in cost_parameters["Motorway"]:
+
+    mapping = {
+        station_type: values[parameter]
+        for station_type, values
+        in cost_parameters.items()
+    }
+
+    stations[parameter] = (
+        stations["station_type"].map(mapping)
+    )
+
+stations["annual_fixed_cost"] = (
+    stations["annual_rent"]
+    + stations["annual_maintenance"]
+    + stations["annual_other_fixed_costs"]
+)
+
+stations["total_capex"] = (
+    stations["equipment_capex"]
+    + stations["grid_connection_capex"]
+    + stations["civil_works_capex"]
+)
+
+stations["asset_lifetime"] = 15
+
+stations["annual_depreciation"] = (
+    stations["total_capex"]
+    / stations["asset_lifetime"]
+)
+
 
 # %% 3. Generate hourly panel dataset
 
@@ -236,8 +302,7 @@ df = df.merge(
     validate="many_to_one"
 )
 
-df["grid_cost"] = 0.07
-df["other_variable_cost"] = 0.03
+
 
 df["variable_cost"] = (
     df["electricity_cost"]
@@ -345,11 +410,21 @@ df["contribution_margin"] = (
 )
 
 # Allocate annual fixed costs across hours
-df["fixed_cost"] = 60000 / len(timestamps)
+df["fixed_cost"] = (
+    df["annual_fixed_cost"] / len(timestamps)
+)
 
 df["ebitda"] = (
     df["contribution_margin"]
     - df["fixed_cost"]
+)
+
+df["depreciation"] = (
+    df["annual_depreciation"] / len(timestamps)
+)
+
+df["ebit"] = (
+    df["ebitda"] - df["depreciation"]
 )
 
 df["energy_utilization"] = (
@@ -504,6 +579,17 @@ observable_columns = [
     "fixed_cost",
     "ebitda",
     "energy_utilization"
+]
+
+observable_columns += [
+    "annual_rent",
+    "annual_maintenance",
+    "annual_other_fixed_costs",
+    "annual_fixed_cost",
+    "total_capex",
+    "asset_lifetime",
+    "depreciation",
+    "ebit"
 ]
 
 observed_data = df[observable_columns]

@@ -486,4 +486,74 @@ daily.to_csv(
     index=False
 )
 
+
+# %% 15. Station composition by country
+
+station_mix = pd.crosstab(
+    station_summary["country"],
+    station_summary["station_type"]
+)
+
+print(station_mix)
+
+print(
+    pd.crosstab(
+        station_summary["country"],
+        station_summary["station_type"],
+        normalize="index"
+    ).round(2)
+)
+
 print("All analytical results exported.")
+
+
+# %% 16. Investment performance by station
+
+investment_summary = df.groupby(
+    ["station_id", "country", "station_type"]
+).agg(
+    revenue=("revenue", "sum"),
+    ebitda=("ebitda", "sum"),
+    ebit=("ebit", "sum"),
+    capex=("total_capex", "first"),
+    annual_rent=("annual_rent", "first"),
+    fixed_costs=("fixed_cost", "sum")
+).reset_index()
+
+investment_summary["ebitda_margin"] = (
+    investment_summary["ebitda"]
+    / investment_summary["revenue"]
+)
+
+investment_summary["ebitda_to_capex"] = (
+    investment_summary["ebitda"]
+    / investment_summary["capex"]
+)
+
+investment_summary["ebit_to_capex"] = (
+    investment_summary["ebit"]
+    / investment_summary["capex"]
+)
+
+investment_summary["simple_payback"] = (
+    investment_summary["capex"]
+    / investment_summary["ebitda"].where(
+        investment_summary["ebitda"] > 0
+    )
+)
+
+print(
+    investment_summary.groupby("station_type")[
+        [
+            "revenue",
+            "ebitda",
+            "ebit",
+            "capex",
+            "annual_rent",
+            "ebitda_margin",
+            "ebitda_to_capex",
+            "ebit_to_capex",
+            "simple_payback"
+        ]
+    ].mean().round(2)
+)
